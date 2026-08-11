@@ -1,0 +1,236 @@
+// Tres Hermanas Restaurant Scheduling Platform
+// Prisma Schema v1.0
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum Role {
+  SERVER
+  BUSSER
+}
+
+enum RiskLevel {
+  GREEN
+  YELLOW
+  RED
+}
+
+enum ScheduleStatus {
+  DRAFT
+  PUBLISHED
+  LOCKED
+}
+
+enum SwapStatus {
+  OPEN
+  CLAIMED
+  APPROVED
+  REJECTED
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  DENIED
+}
+
+enum DemandLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// ─────────────────────────────────────────────
+// Employee — core person record
+// ─────────────────────────────────────────────
+model Employee {
+  id             String    @id @default(cuid())
+  name           String
+  role           Role
+  email          String    @unique
+  phone          String?
+  clerkUserId    String?   @unique
+  maxWeeklyHours Int       @default(40)
+  isActive       Boolean   @default(true)
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  availability        Availability[]
+  shifts              Shift[]
+  timeOffRequests     TimeOffRequest[]
+  chemistryScoresA    ChemistryScore[]   @relation("EmployeeA")
+  chemistryScoresB    ChemistryScore[]   @relation("EmployeeB")
+  swapRequestsPosted  ShiftSwapRequest[] @relation("PostedBy")
+  swapRequestsClaimed ShiftSwapRequest[] @relation("ClaimedBy")
+
+  @@index([role])
+  @@index([isActive])
+}
+
+// ─────────────────────────────────────────────
+// Availability — recurring weekly windows per employee
+// dayOfWeek: 0=Sunday, 1=Monday, ..., 6=Saturday
+// ─────────────────────────────────────────────
+model Availability {
+  id         String   @id @default(cuid())
+  employeeId String
+  dayOfWeek  Int      // 0–6
+  startTime  String   // "HH:MM" 24-hour
+  endTime    String   // "HH:MM" 24-hour
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, dayOfWeek])
+  @@index([employeeId])
+}
+
+// ─────────────────────────────────────────────
+// Schedule — weekly schedule header
+// ─────────────────────────────────────────────
+model Schedule {
+  id            String         @id @default(cuid())
+  weekStartDate DateTime       // The Monday of the week (midnight UTC)
+  status        ScheduleStatus @default(DRAFT)
+  createdBy     String         // clerkUserId of the manager
+  deletedAt     DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  shifts Shift[]
+
+  @@index([weekStartDate])
+  @@index([status])
+}
+
+// ─────────────────────────────────────────────
+// Shift — individual slot in a schedule
+// employeeId nullable = unassigned (coverage gap)
+// ─────────────────────────────────────────────
+model Shift {
+  id         String    @id @default(cuid())
+  scheduleId String
+  employeeId String?
+  date       DateTime
+  startTime  String    // "HH:MM"
+  endTime    String    // "HH:MM"
+  role       Role
+  isLocked   Boolean   @default(false)
+  deletedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  schedule    Schedule          @relation(fields: [scheduleId], references: [id])
+  employee    Employee?         @relation(fields: [employeeId], references: [id])
+  swapRequest ShiftSwapRequest?
+
+  @@index([scheduleId])
+  @@index([employeeId])
+  @@index([date])
+}
+
+// ─────────────────────────────────────────────
+// ChemistryScore — risk rating for an employee pair
+// Always stored with the lower cuid() first (enforced in service layer)
+// ─────────────────────────────────────────────
+model ChemistryScore {
+  id          String    @id @default(cuid())
+  employeeAId String
+  employeeBId String
+  riskLevel   RiskLevel
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  employeeA Employee @relation("EmployeeA", fields: [employeeAId], references: [id])
+  employeeB Employee @relation("EmployeeB", fields: [employeeBId], references: [id])
+
+  @@unique([employeeAId, employeeBId])
+  @@index([employeeAId])
+  @@index([employeeBId])
+}
+
+// ─────────────────────────────────────────────
+// ShiftSwapRequest — shift marketplace listing
+// ─────────────────────────────────────────────
+model ShiftSwapRequest {
+  id            String     @id @default(cuid())
+  shiftId       String     @unique
+  requestedById String
+  claimedById   String?
+  status        SwapStatus @default(OPEN)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  shift       Shift     @relation(fields: [shiftId], references: [id])
+  requestedBy Employee  @relation("PostedBy", fields: [requestedById], references: [id])
+  claimedBy   Employee? @relation("ClaimedBy", fields: [claimedById], references: [id])
+
+  @@index([status])
+  @@index([requestedById])
+}
+
+// ─────────────────────────────────────────────
+// TimeOffRequest — employee time-off submissions
+// ─────────────────────────────────────────────
+model TimeOffRequest {
+  id         String        @id @default(cuid())
+  employeeId String
+  date       DateTime
+  reason     String?
+  status     RequestStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId])
+  @@index([date])
+  @@index([status])
+}
+
+// ─────────────────────────────────────────────
+// DemandForecast — cached demand prediction per date
+// ─────────────────────────────────────────────
+model DemandForecast {
+  id                   String      @id @default(cuid())
+  date                 DateTime    @unique
+  predictedDemandLevel DemandLevel
+  eventSource          String?
+  suggestedStaffCount  Int?
+  managerOverride      DemandLevel?
+  fetchedAt            DateTime    @default(now())
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  @@index([date])
+}
+
+// ─────────────────────────────────────────────
+// AuditLog — immutable event history
+// ─────────────────────────────────────────────
+model AuditLog {
+  id          String   @id @default(cuid())
+  entityType  String   // e.g. "SCHEDULE", "SHIFT", "SHIFT_SWAP"
+  entityId    String
+  action      String   // e.g. "CREATED", "PUBLISHED", "SWAP_APPROVED"
+  performedBy String   // clerkUserId
+  diff        Json?    // { before: {}, after: {} }
+  timestamp   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([performedBy])
+  @@index([timestamp])
+}
