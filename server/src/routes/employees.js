@@ -21,6 +21,7 @@ function handleValidationErrors(req, res, next) {
 }
 
 const ROLE_VALUES = ['SERVER', 'BUSSER'];
+const ACCESS_LEVEL_VALUES = ['STAFF', 'MANAGER'];
 const TIME_OFF_STATUS_VALUES = ['APPROVED', 'DENIED'];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/; // "HH:MM" 24-hour
 
@@ -58,6 +59,7 @@ router.post(
   [
     body('name').trim().notEmpty().withMessage('name is required'),
     body('role').isIn(ROLE_VALUES).withMessage('role must be SERVER or BUSSER'),
+    body('accessLevel').optional().isIn(ACCESS_LEVEL_VALUES).withMessage('accessLevel must be STAFF or MANAGER'),
     body('email').isEmail().withMessage('a valid email is required'),
     body('phone').optional({ nullable: true }).isString(),
     body('clerkUserId').optional({ nullable: true }).isString(),
@@ -99,6 +101,7 @@ router.patch(
   [
     body('name').optional().trim().notEmpty(),
     body('role').optional().isIn(ROLE_VALUES),
+    body('accessLevel').optional().isIn(ACCESS_LEVEL_VALUES).withMessage('accessLevel must be STAFF or MANAGER'),
     body('email').optional().isEmail(),
     body('phone').optional({ nullable: true }).isString(),
     body('maxWeeklyHours').optional().isInt({ min: 1, max: 80 }),

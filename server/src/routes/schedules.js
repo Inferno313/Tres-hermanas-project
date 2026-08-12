@@ -218,6 +218,76 @@ router.post('/:id/publish', requireAuth, async (req, res, next) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// POST /api/v1/schedules/:id/copy-next-week
+// Duplicate this schedule's shifts — including employee assignments — into a
+// new DRAFT schedule for the following week. Lets a manager build one week's
+// Lunch/Dinner layout once and reuse it instead of re-building from scratch.
+// ─────────────────────────────────────────────────────────────────────────────
+router.post('/:id/copy-next-week', requireAuth, async (req, res, next) => {
+  try {
+    const source = await prisma.schedule.findUnique({
+      where: { id: req.params.id },
+      include: { shifts: { where: { deletedAt: null } } },
+    });
+
+    if (!source || source.deletedAt) {
+      return res.status(404).json({ error: 'Schedule not found' });
+    }
+
+    const nextWeekStartDate = new Date(source.weekStartDate);
+    nextWeekStartDate.setDate(nextWeekStartDate.getDate() + 7);
+
+    const existing = await prisma.schedule.findFirst({
+      where: { weekStartDate: nextWeekStartDate, deletedAt: null },
+    });
+    if (existing) {
+      return res.status(409).json({ error: 'A schedule already exists for next week.' });
+    }
+
+    const created = await prisma.schedule.create({
+      data: {
+        weekStartDate: nextWeekStartDate,
+        status: 'DRAFT',
+        createdBy: req.user.clerkUserId,
+      },
+    });
+
+    if (source.shifts.length > 0) {
+      await prisma.shift.createMany({
+        data: source.shifts.map((s) => {
+          const shiftDate = new Date(s.date);
+          shiftDate.setDate(shiftDate.getDate() + 7);
+          return {
+            scheduleId: created.id,
+            employeeId: s.employeeId,
+            date: shiftDate,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            role: s.role,
+            // isLocked intentionally not carried over — a fresh draft
+            // shouldn't inherit locks from a previously published week.
+          };
+        }),
+      });
+    }
+
+    const fullSchedule = await prisma.schedule.findUnique({
+      where: { id: created.id },
+      include: {
+        shifts: {
+          include: { employee: { select: { id: true, name: true, role: true } } },
+          orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+        },
+      },
+    });
+
+    res.status(201).json({ schedule: fullSchedule });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // PATCH /api/v1/schedules/:id/shifts/:shiftId
 // Reassign a shift to a different employee, or clear it (drag-and-drop
 // override). `employeeId: null` unassigns the slot — this is what lets the

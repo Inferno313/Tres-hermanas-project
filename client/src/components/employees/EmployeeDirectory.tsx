@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
-import type { Employee, Role } from '../../lib/types';
+import type { Employee } from '../../lib/types';
+import { PositionFilter, type PositionFilterValue } from '../common/PositionFilter';
 import { AddEmployeeModal } from './AddEmployeeModal';
 import { EmployeeCard } from './EmployeeCard';
 import { EmployeeDetailModal } from './EmployeeDetailModal';
-
-type RoleFilter = 'ALL' | Role;
 
 export function EmployeeDirectory() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL');
+  const [roleFilter, setRoleFilter] = useState<PositionFilterValue>('ALL');
   const [addOpen, setAddOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -63,20 +62,7 @@ export function EmployeeDirectory() {
           onChange={(e) => setSearch(e.target.value)}
           className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm sm:max-w-xs"
         />
-        <div className="flex gap-1">
-          {(['ALL', 'SERVER', 'BUSSER'] as RoleFilter[]).map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setRoleFilter(r)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                roleFilter === r ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {r === 'ALL' ? 'All' : r === 'SERVER' ? 'Servers' : 'Bussers'}
-            </button>
-          ))}
-        </div>
+        <PositionFilter value={roleFilter} onChange={setRoleFilter} />
       </div>
 
       {loading && <p className="text-sm text-slate-500">Loading employees…</p>}

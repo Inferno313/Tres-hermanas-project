@@ -1,7 +1,7 @@
-import ChemistryMatrix from '../components/chemistry/ChemistryMatrix';
+import ChemistryExplorer from '../components/chemistry/ChemistryExplorer';
 
 export function ChemistryPage() {
-  return <ChemistryMatrix />;
+  return <ChemistryExplorer />;
 }
 
 export default ChemistryPage;

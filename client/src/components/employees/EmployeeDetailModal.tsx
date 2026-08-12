@@ -43,6 +43,7 @@ export function EmployeeDetailModal({ employeeId, onClose, onChanged, onDeactiva
       const { data } = await api.patch(`/employees/${employeeId}`, {
         name: profileDraft.name,
         role: profileDraft.role,
+        accessLevel: profileDraft.accessLevel,
         email: profileDraft.email,
         phone: profileDraft.phone,
         maxWeeklyHours: profileDraft.maxWeeklyHours,
@@ -146,6 +147,16 @@ export function EmployeeDetailModal({ employeeId, onClose, onChanged, onDeactiva
                     value={profileDraft.phone ?? ''}
                     onChange={(e) => setProfileDraft((p) => ({ ...p, phone: e.target.value }))}
                   />
+                </label>
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={profileDraft.accessLevel === 'MANAGER'}
+                    onChange={(e) =>
+                      setProfileDraft((p) => ({ ...p, accessLevel: e.target.checked ? 'MANAGER' : 'STAFF' }))
+                    }
+                  />
+                  Owner/Manager access (can send broadcast SMS)
                 </label>
                 <label className="text-sm">
                   Max Weekly Hours

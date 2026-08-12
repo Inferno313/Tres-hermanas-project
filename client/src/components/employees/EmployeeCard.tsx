@@ -1,15 +1,6 @@
 import type { Employee } from '../../lib/types';
+import { initials } from '../../utils/formatting';
 import { RoleBadge } from '../common/RoleBadge';
-
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((part) => part[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-}
 
 export function EmployeeCard({ employee, onClick }: { employee: Employee; onClick: () => void }) {
   return (

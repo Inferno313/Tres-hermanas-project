@@ -50,32 +50,47 @@ enum DemandLevel {
   HIGH
 }
 
+enum AccessLevel {
+  STAFF
+  MANAGER
+}
+
+enum BroadcastRecipientStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
 // ─────────────────────────────────────────────
 // Employee — core person record
 // ─────────────────────────────────────────────
 model Employee {
-  id             String    @id @default(cuid())
+  id             String      @id @default(cuid())
   name           String
   role           Role
-  email          String    @unique
+  accessLevel    AccessLevel @default(STAFF)
+  email          String      @unique
   phone          String?
-  clerkUserId    String?   @unique
-  maxWeeklyHours Int       @default(40)
-  isActive       Boolean   @default(true)
+  clerkUserId    String?     @unique
+  maxWeeklyHours Int         @default(40)
+  isActive       Boolean     @default(true)
   deletedAt      DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   availability        Availability[]
   shifts              Shift[]
   timeOffRequests     TimeOffRequest[]
-  chemistryScoresA    ChemistryScore[]   @relation("EmployeeA")
-  chemistryScoresB    ChemistryScore[]   @relation("EmployeeB")
-  swapRequestsPosted  ShiftSwapRequest[] @relation("PostedBy")
-  swapRequestsClaimed ShiftSwapRequest[] @relation("ClaimedBy")
+  chemistryScoresA    ChemistryScore[]      @relation("EmployeeA")
+  chemistryScoresB    ChemistryScore[]      @relation("EmployeeB")
+  swapRequestsPosted  ShiftSwapRequest[]    @relation("PostedBy")
+  swapRequestsClaimed ShiftSwapRequest[]    @relation("ClaimedBy")
+  broadcastRecipients BroadcastRecipient[]
 
   @@index([role])
   @@index([isActive])
+  @@index([accessLevel])
 }
 
 // ─────────────────────────────────────────────
@@ -233,4 +248,46 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([performedBy])
   @@index([timestamp])
+}
+
+// ─────────────────────────────────────────────
+// Broadcast — a manager-initiated SMS sent to employees
+// ─────────────────────────────────────────────
+model Broadcast {
+  id              String   @id @default(cuid())
+  message         String
+  sentBy          String   // clerkUserId of the manager
+  recipientScope  String   // "ALL_ACTIVE" | "SELECTED"
+  totalRecipients Int
+  sentCount       Int      @default(0)
+  failedCount     Int      @default(0)
+  skippedCount    Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  recipients BroadcastRecipient[]
+
+  @@index([sentBy])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────
+// BroadcastRecipient — per-employee delivery status for a Broadcast
+// ─────────────────────────────────────────────
+model BroadcastRecipient {
+  id               String                    @id @default(cuid())
+  broadcastId      String
+  employeeId       String
+  phoneSnapshot    String?
+  status           BroadcastRecipientStatus  @default(PENDING)
+  twilioMessageSid String?
+  errorMessage     String?
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  broadcast Broadcast @relation(fields: [broadcastId], references: [id])
+  employee  Employee  @relation(fields: [employeeId], references: [id])
+
+  @@index([broadcastId])
+  @@index([employeeId])
+  @@index([status])
 }

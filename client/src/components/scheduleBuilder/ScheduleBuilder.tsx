@@ -7,6 +7,7 @@ import type { DemandLevel, Employee, RiskLevel, Role, Schedule, Shift } from '..
 import WeeklyGrid from './WeeklyGrid';
 import UndoRedoBar from './UndoRedoBar';
 import PublishBar from './PublishBar';
+import CopyWeekBar from './CopyWeekBar';
 import RoleFilter from './RoleFilter';
 import MinStaffingConfig from './MinStaffingConfig';
 import ShiftCard from './ShiftCard';
@@ -31,6 +32,8 @@ export function ScheduleBuilder() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copySuccess, setCopySuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<Role | 'ALL'>('ALL');
@@ -175,6 +178,24 @@ export function ScheduleBuilder() {
       setError(extractApiError(err));
     } finally {
       setPublishing(false);
+    }
+  }
+
+  async function handleCopyToNextWeek() {
+    if (!scheduleId) return;
+    setCopying(true);
+    setError(null);
+    setCopySuccess(null);
+    try {
+      const { data } = await api.post<{ schedule: Schedule }>(
+        `/schedules/${scheduleId}/copy-next-week`
+      );
+      const copiedWeekLabel = format(parseISO(data.schedule.weekStartDate.slice(0, 10)), 'MMM d, yyyy');
+      setCopySuccess(`Copied to a new draft for the week of ${copiedWeekLabel}.`);
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setCopying(false);
     }
   }
 
@@ -351,6 +372,12 @@ export function ScheduleBuilder() {
           >
             Min Staffing
           </button>
+          <CopyWeekBar
+            disabled={!scheduleId}
+            isCopying={copying}
+            weekStartDate={weekStartDate}
+            onCopy={handleCopyToNextWeek}
+          />
           <PublishBar
             disabled={scheduleStatus !== 'DRAFT'}
             isPublishing={publishing}
@@ -362,6 +389,22 @@ export function ScheduleBuilder() {
       {error && (
         <div role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
+        </div>
+      )}
+      {copySuccess && (
+        <div
+          role="status"
+          className="flex items-start justify-between gap-3 rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800"
+        >
+          <span>{copySuccess}</span>
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            onClick={() => setCopySuccess(null)}
+            className="text-green-500 hover:text-green-700"
+          >
+            ✕
+          </button>
         </div>
       )}
       {warning && (

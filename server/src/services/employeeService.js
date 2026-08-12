@@ -72,6 +72,7 @@ async function createEmployee(data) {
     data: {
       name: data.name,
       role: data.role,
+      accessLevel: data.accessLevel ?? 'STAFF',
       email: data.email,
       phone: data.phone ?? null,
       clerkUserId: data.clerkUserId ?? null,
@@ -83,7 +84,7 @@ async function createEmployee(data) {
 async function updateEmployee(id, data) {
   // Only allow whitelisted fields through — prevents clients from setting
   // isActive/deletedAt directly (that's what DELETE /:id is for).
-  const allowed = ['name', 'role', 'email', 'phone', 'clerkUserId', 'maxWeeklyHours'];
+  const allowed = ['name', 'role', 'accessLevel', 'email', 'phone', 'clerkUserId', 'maxWeeklyHours'];
   const patch = {};
   for (const key of allowed) {
     if (data[key] !== undefined) patch[key] = data[key];

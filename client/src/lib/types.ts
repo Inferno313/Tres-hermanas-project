@@ -7,6 +7,8 @@ export type ScheduleStatus = 'DRAFT' | 'PUBLISHED' | 'LOCKED';
 export type SwapStatus = 'OPEN' | 'CLAIMED' | 'APPROVED' | 'REJECTED';
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'DENIED';
 export type DemandLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+export type AccessLevel = 'STAFF' | 'MANAGER';
+export type BroadcastRecipientStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
 
 export interface Availability {
   id: string;
@@ -20,6 +22,7 @@ export interface Employee {
   id: string;
   name: string;
   role: Role;
+  accessLevel: AccessLevel;
   email: string;
   phone?: string | null;
   clerkUserId?: string | null;
@@ -86,4 +89,27 @@ export interface DemandForecast {
   eventSource?: string | null;
   suggestedStaffCount?: number | null;
   managerOverride?: DemandLevel | null;
+}
+
+export interface BroadcastRecipientResult {
+  id: string;
+  employeeId: string;
+  employee?: { id: string; name: string; phone?: string | null };
+  phoneSnapshot?: string | null;
+  status: BroadcastRecipientStatus;
+  twilioMessageSid?: string | null;
+  errorMessage?: string | null;
+}
+
+export interface Broadcast {
+  id: string;
+  message: string;
+  sentBy: string;
+  recipientScope: 'ALL_ACTIVE' | 'SELECTED';
+  totalRecipients: number;
+  sentCount: number;
+  failedCount: number;
+  skippedCount: number;
+  createdAt: string;
+  recipients?: BroadcastRecipientResult[];
 }

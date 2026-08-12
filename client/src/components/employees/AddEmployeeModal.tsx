@@ -7,6 +7,7 @@ import type { Employee } from '../../lib/types';
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
   role: z.enum(['SERVER', 'BUSSER']),
+  accessLevel: z.enum(['STAFF', 'MANAGER']),
   email: z.string().email('Enter a valid email'),
   phone: z.string().optional(),
   maxWeeklyHours: z.coerce.number().int().min(1).max(80),
@@ -27,11 +28,13 @@ export function AddEmployeeModal({ onClose, onCreated }: Props) {
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
     setError,
   } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { role: 'SERVER', maxWeeklyHours: 40 },
+    defaultValues: { role: 'SERVER', accessLevel: 'STAFF', maxWeeklyHours: 40 },
   });
 
   async function onSubmit(values: FormValues) {
@@ -106,6 +109,15 @@ export function AddEmployeeModal({ onClose, onCreated }: Props) {
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
+
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={watch('accessLevel') === 'MANAGER'}
+              onChange={(e) => setValue('accessLevel', e.target.checked ? 'MANAGER' : 'STAFF')}
+            />
+            Owner/Manager access (can send broadcast SMS)
+          </label>
 
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="maxWeeklyHours">

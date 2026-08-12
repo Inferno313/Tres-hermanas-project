@@ -4,11 +4,13 @@ import ScheduleBuilderPage from './pages/ScheduleBuilderPage';
 import EmployeesPage from './pages/EmployeesPage';
 import ChemistryPage from './pages/ChemistryPage';
 import ShiftSwapPage from './pages/ShiftSwapPage';
+import BroadcastsPage from './pages/BroadcastsPage';
 
 const NAV_LINKS = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/schedule', label: 'Schedule Builder' },
   { to: '/employees', label: 'Employees' },
+  { to: '/broadcasts', label: 'Broadcast' },
   { to: '/chemistry', label: 'Chemistry' },
   { to: '/shift-swap', label: 'Shift Swap' },
 ];
@@ -45,6 +47,7 @@ function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/schedule" element={<ScheduleBuilderPage />} />
           <Route path="/employees" element={<EmployeesPage />} />
+          <Route path="/broadcasts" element={<BroadcastsPage />} />
           <Route path="/chemistry" element={<ChemistryPage />} />
           <Route path="/shift-swap" element={<ShiftSwapPage />} />
         </Routes>
